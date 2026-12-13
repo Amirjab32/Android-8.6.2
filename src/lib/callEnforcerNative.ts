@@ -14,6 +14,7 @@ export interface NativeCallStepSnapshot {
   stepType: CallStepType;
   durationMinutes: number;
   skipped: boolean;
+  hasStepAudio?: boolean;
 }
 
 export type NativeCallOverlayActionType =
@@ -59,6 +60,7 @@ export interface NativeCallAlarmPayload {
   snoozeMinutes: number;
   hasNextStep: boolean;
   stepsJson?: string;
+  hasStepAudio?: boolean;
   ringtoneMode: CallRingtoneMode;
   ringtoneLocalPath: string;
 }
@@ -83,6 +85,7 @@ export interface NativeCallLockMetadata {
   dateStr?: string;
   isPreview?: boolean;
   stepsJson?: string;
+  hasStepAudio?: boolean;
   ringtoneMode?: CallRingtoneMode;
   ringtoneLocalPath?: string;
 }

@@ -1182,7 +1182,8 @@ export function isCallIdProtectedByActiveSession(
 
 export function buildCallStepsSnapshot(
   scenario: CallScenario | null | undefined,
-  skippedStepIds: ReadonlyArray<string> = []
+  skippedStepIds: ReadonlyArray<string> = [],
+  stepAudioStatuses?: Record<string, boolean>
 ): NativeCallStepSnapshot[] {
   const steps = Array.isArray(scenario?.steps) ? scenario.steps : [];
   return steps.map((st, idx) => ({
@@ -1192,6 +1193,7 @@ export function buildCallStepsSnapshot(
     stepType: st.step_type || "confirm",
     durationMinutes: Math.max(1, Math.round(st.duration_minutes || 5)),
     skipped: skippedStepIds.includes(st.id),
+    hasStepAudio: Boolean(st.local_audio_ref && stepAudioStatuses?.[st.local_audio_ref]),
   }));
 }
 
@@ -1200,7 +1202,8 @@ export function buildNativeCallLockPayload(
   scenario: CallScenario | null | undefined,
   ringtoneMode: CallRingtoneMode,
   ringtoneLocalPath: string,
-  currentElapsedRealtimeMs?: number | null
+  currentElapsedRealtimeMs?: number | null,
+  stepAudioStatuses?: Record<string, boolean> | boolean
 ): { title: string; body: string; metadata: NativeCallLockMetadata } {
   const steps = Array.isArray(scenario?.steps) ? scenario.steps : [];
   const safeIndex =
@@ -1213,6 +1216,12 @@ export function buildNativeCallLockPayload(
     session.stepStatus === "timer_running"
       ? computeRemainingCallTimerSec(session, Date.now(), currentElapsedRealtimeMs)
       : undefined;
+  const statusesMap =
+    stepAudioStatuses && typeof stepAudioStatuses === "object" ? stepAudioStatuses : undefined;
+  const hasStepAudio =
+    typeof stepAudioStatuses === "boolean"
+      ? stepAudioStatuses
+      : Boolean(step?.local_audio_ref && statusesMap?.[step.local_audio_ref]);
 
   return {
     title: scenario?.title || "تماس صوتی فعال FocusFlow",
@@ -1236,7 +1245,10 @@ export function buildNativeCallLockPayload(
       hasNextStep,
       dateStr: session.dateStr,
       isPreview: Boolean(session.isPreview),
-      stepsJson: JSON.stringify(buildCallStepsSnapshot(scenario, session.skippedStepIds)),
+      stepsJson: JSON.stringify(
+        buildCallStepsSnapshot(scenario, session.skippedStepIds, statusesMap)
+      ),
+      hasStepAudio,
       ringtoneMode,
       ringtoneLocalPath,
     },

@@ -165,6 +165,7 @@ public final class CallAlarmScheduler {
             item.put("hasNextStep", CallGuardState.hasNextStep);
             item.put("ringtoneMode", CallGuardState.ringtoneMode);
             item.put("ringtoneLocalPath", CallGuardState.ringtoneLocalPath);
+            item.put("hasStepAudio", CallGuardState.hasStepAudio);
             item.put("stepsJson", CallGuardState.stepsJson);
 
             SharedPreferences prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);

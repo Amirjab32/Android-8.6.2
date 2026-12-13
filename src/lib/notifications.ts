@@ -35,7 +35,7 @@ import {
   NativeCallAlarmPayload,
   scheduleNativeCallAlarms,
 } from "./callEnforcerNative";
-import { resolveLocalCallAudioNativePath } from "./callAudio";
+import { listLocalAudioStatuses, resolveLocalCallAudioNativePath } from "./callAudio";
 import { AppSettingsService } from "./appSettings";
 
 export type NotificationPermissionState = "default" | "granted" | "denied" | "unsupported";
@@ -1186,6 +1186,11 @@ export async function syncScheduledCallNotifications(): Promise<void> {
       );
     }
 
+    const stepAudioRefs = scenarios.flatMap((s) =>
+      (Array.isArray(s.steps) ? s.steps : []).map((st) => st.local_audio_ref)
+    );
+    const stepAudioStatuses = await listLocalAudioStatuses(stepAudioRefs);
+
     const toSchedule: any[] = [];
     const nativeAlarms: NativeCallAlarmPayload[] = [];
     const pad = (n: number) => String(n).padStart(2, "0");
@@ -1209,6 +1214,7 @@ export async function syncScheduledCallNotifications(): Promise<void> {
       const localPath = params.scenario.ringtone_local_ref
         ? localAudioPathMap.get(params.scenario.ringtone_local_ref) || ""
         : "";
+      const hasStepAudio = Boolean(step?.local_audio_ref && stepAudioStatuses[step.local_audio_ref]);
 
       return {
         alarmKey: params.alarmKey,
@@ -1229,8 +1235,9 @@ export async function syncScheduledCallNotifications(): Promise<void> {
         allowSnooze: Boolean(params.scenario.allow_snooze),
         snoozeMinutes: Math.max(1, Math.round(params.scenario.snooze_minutes || 10)),
         hasNextStep,
+        hasStepAudio,
         stepsJson: JSON.stringify(
-          buildCallStepsSnapshot(params.scenario, params.skippedStepIds)
+          buildCallStepsSnapshot(params.scenario, params.skippedStepIds, stepAudioStatuses)
         ),
         ringtoneMode,
         ringtoneLocalPath: localPath,

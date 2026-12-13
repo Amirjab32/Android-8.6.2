@@ -31,6 +31,7 @@ public final class CallGuardState {
     private static final String KEY_DATE_STR = "dateStr";
     private static final String KEY_IS_PREVIEW = "isPreview";
     private static final String KEY_STEPS_JSON = "stepsJson";
+    private static final String KEY_HAS_STEP_AUDIO = "hasStepAudio";
     private static final String KEY_RINGTONE_MODE = "ringtoneMode";
     private static final String KEY_RINGTONE_LOCAL_PATH = "ringtoneLocalPath";
     private static final String KEY_PENDING_NATIVE_TRIGGER_JSON = "pendingNativeTriggeredCallJson";
@@ -64,6 +65,7 @@ public final class CallGuardState {
     public static volatile String dateStr = "";
     public static volatile boolean isPreview = false;
     public static volatile String stepsJson = "";
+    public static volatile boolean hasStepAudio = false;
     public static volatile String ringtoneMode = "system";
     public static volatile String ringtoneLocalPath = "";
     public static volatile String pendingNativeTriggeredCallJson = "";
@@ -104,6 +106,7 @@ public final class CallGuardState {
                 .putString(KEY_DATE_STR, nonNull(dateStr, ""))
                 .putBoolean(KEY_IS_PREVIEW, isPreview)
                 .putString(KEY_STEPS_JSON, nonNull(stepsJson, ""))
+                .putBoolean(KEY_HAS_STEP_AUDIO, hasStepAudio)
                 .putString(KEY_RINGTONE_MODE, nonNull(ringtoneMode, "system"))
                 .putString(KEY_RINGTONE_LOCAL_PATH, nonNull(ringtoneLocalPath, ""))
                 .putString(KEY_PENDING_NATIVE_TRIGGER_JSON, nonNull(pendingNativeTriggeredCallJson, ""))
@@ -145,6 +148,7 @@ public final class CallGuardState {
             dateStr = nonNull(prefs.getString(KEY_DATE_STR, ""), "");
             isPreview = prefs.getBoolean(KEY_IS_PREVIEW, false);
             stepsJson = nonNull(prefs.getString(KEY_STEPS_JSON, ""), "");
+            hasStepAudio = prefs.getBoolean(KEY_HAS_STEP_AUDIO, false);
             ringtoneMode = nonNull(prefs.getString(KEY_RINGTONE_MODE, "system"), "system");
             ringtoneLocalPath = nonNull(prefs.getString(KEY_RINGTONE_LOCAL_PATH, ""), "");
             pendingNativeTriggeredCallJson = nonNull(
@@ -178,6 +182,7 @@ public final class CallGuardState {
         dateStr = "";
         isPreview = false;
         stepsJson = "";
+        hasStepAudio = false;
         ringtoneLocalPath = "";
         persist(context);
     }
@@ -260,6 +265,7 @@ public final class CallGuardState {
             stepText = nonNull(nextObj.optString("text", ""), "");
             stepType = nonNull(nextObj.optString("stepType", "confirm"), "confirm");
             durationMinutes = Math.max(1, nextObj.optInt("durationMinutes", 5));
+            hasStepAudio = nextObj.optBoolean("hasStepAudio", false);
             hasNextStep = anotherAfter;
             activeStepStatus = "active_step";
             timerTargetSec = 0;

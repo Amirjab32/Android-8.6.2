@@ -54,6 +54,7 @@ public class CallAlarmReceiver extends BroadcastReceiver {
         boolean hasNextStep = payload.optBoolean("hasNextStep", false);
         String ringtoneMode = payload.optString("ringtoneMode", "system");
         String ringtoneLocalPath = payload.optString("ringtoneLocalPath", "");
+        boolean hasStepAudio = payload.optBoolean("hasStepAudio", false);
         String stepsJson = payload.optString("stepsJson", "");
         JSONArray skippedStepIds = payload.optJSONArray("skippedStepIds");
 
@@ -93,6 +94,7 @@ public class CallAlarmReceiver extends BroadcastReceiver {
         CallGuardState.dateStr = dateStr;
         CallGuardState.isPreview = false;
         CallGuardState.stepsJson = stepsJson;
+        CallGuardState.hasStepAudio = hasStepAudio;
         CallGuardState.ringtoneMode = ringtoneMode;
         CallGuardState.ringtoneLocalPath = ringtoneLocalPath;
 

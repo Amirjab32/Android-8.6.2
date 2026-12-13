@@ -41,7 +41,7 @@ import {
   stopStayFocusedServiceNative,
   syncCallUiStateNative,
 } from "@/lib/callEnforcerNative";
-import { resolveLocalCallAudioNativePath } from "@/lib/callAudio";
+import { listLocalAudioStatuses, resolveLocalCallAudioNativePath } from "@/lib/callAudio";
 import TopBar from "@/components/layout/TopBar";
 import Sidebar from "@/components/layout/Sidebar";
 import TaskManagerView from "@/views/TaskManagerView";
@@ -395,13 +395,15 @@ function AppContent() {
       const lockKey = `${visibleCallSession.callId}|${visibleCallSession.startedAt}`;
 
       void (async () => {
-        const [ringtoneLocalPath, rtMs] = await Promise.all([
+        const stepAudioRefs = (sc?.steps || []).map((st) => st.local_audio_ref);
+        const [ringtoneLocalPath, rtMs, stepAudioStatuses] = await Promise.all([
           ringtoneMode === "local" && sc?.ringtone_local_ref
             ? resolveLocalCallAudioNativePath(sc.ringtone_local_ref)
             : Promise.resolve(""),
           visibleCallSession.stepStatus === "timer_running"
             ? getNativeElapsedRealtimeMs()
             : Promise.resolve(null),
+          listLocalAudioStatuses(stepAudioRefs),
         ]);
         if (cancelled) return;
         const payload = buildNativeCallLockPayload(
@@ -409,7 +411,8 @@ function AppContent() {
           sc,
           ringtoneMode,
           ringtoneLocalPath,
-          rtMs
+          rtMs,
+          stepAudioStatuses
         );
         if (lastNativeLockedCallKeyRef.current !== lockKey) {
           lastNativeLockedCallKeyRef.current = lockKey;

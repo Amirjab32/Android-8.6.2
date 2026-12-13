@@ -789,15 +789,38 @@ test("processNativeCallOverlayActions handles answer, timer lifecycle, snooze, c
   };
   saveActiveCallSession(initialSession);
 
-  // Verify buildNativeCallLockPayload builds stepsJson accurately
+  // Verify buildNativeCallLockPayload builds stepsJson and hasStepAudio accurately
   const payload = buildNativeCallLockPayload(initialSession, scenario, "xiaomi", "");
   assert.equal(payload.metadata.callId, scenario.id);
   assert.equal(payload.metadata.hasNextStep, true);
   assert.equal(payload.metadata.allowSnooze, true);
+  assert.equal(payload.metadata.hasStepAudio, false);
   const parsedSteps = JSON.parse(payload.metadata.stepsJson || "[]");
   assert.equal(parsedSteps.length, 2);
   assert.equal(parsedSteps[0].stepType, "timer");
+  assert.equal(parsedSteps[0].hasStepAudio, false);
   assert.equal(parsedSteps[1].stepType, "confirm");
+  assert.equal(parsedSteps[1].hasStepAudio, false);
+
+  const scenarioWithAudio = {
+    ...scenario,
+    steps: [
+      { ...scenario.steps[0], local_audio_ref: "ref_step_0" },
+      scenario.steps[1],
+    ],
+  };
+  const audioPayload = buildNativeCallLockPayload(
+    initialSession,
+    scenarioWithAudio,
+    "xiaomi",
+    "",
+    null,
+    { ref_step_0: true }
+  );
+  assert.equal(audioPayload.metadata.hasStepAudio, true);
+  const parsedAudioSteps = JSON.parse(audioPayload.metadata.stepsJson || "[]");
+  assert.equal(parsedAudioSteps[0].hasStepAudio, true);
+  assert.equal(parsedAudioSteps[1].hasStepAudio, false);
 
   // 1. Answer + start_timer + extend_timer + timer_finished
   const startedAt = 1_700_000_010_000;

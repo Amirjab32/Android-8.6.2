@@ -34,6 +34,7 @@ public final class StayFocusedOverlayManager {
 
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private static final long TIMER_TICK_INTERVAL_MS = 500L;
+    private static final long TYPEWRITER_INTERVAL_MS = 34L;
 
     private static final int COLOR_BACKDROP = Color.parseColor("#0d0d0d");
     private static final int COLOR_CARD_BG = Color.parseColor("#111114");
@@ -55,6 +56,7 @@ public final class StayFocusedOverlayManager {
 
     private static View overlayView = null;
     private static LinearLayout cardContainer = null;
+    private static TextView stepInstructionTextView = null;
     private static TextView timerClockTextView = null;
     private static View timerProgressFillView = null;
     private static FrameLayout timerProgressTrackView = null;
@@ -62,6 +64,47 @@ public final class StayFocusedOverlayManager {
     private static Context timerContext = null;
     private static boolean timerTickerActive = false;
     private static String lastRenderedSnapshotKey = "";
+
+    private static boolean typewriterActive = false;
+    private static String lastAnimatedStepKey = "";
+    private static String typewriterFullText = "";
+    private static int typewriterCharOffset = 0;
+
+    private static final Runnable TYPEWRITER_RUNNABLE = new Runnable() {
+        @Override
+        public void run() {
+            if (!typewriterActive) return;
+            TextView tv = stepInstructionTextView;
+            if (overlayView == null
+                || tv == null
+                || !CallGuardState.isCallLocked
+                || CallGuardState.isMainUiVisible
+                || !"active_step".equals(CallGuardState.activeStepStatus)
+                || CallGuardState.hasStepAudio) {
+                stopTypewriterAnimation(true);
+                return;
+            }
+
+            if (typewriterCharOffset < typewriterFullText.length()) {
+                int codePoint = Character.codePointAt(typewriterFullText, typewriterCharOffset);
+                int charCount = Character.charCount(codePoint);
+                typewriterCharOffset = Math.min(
+                    typewriterFullText.length(),
+                    typewriterCharOffset + charCount
+                );
+                tv.setText(typewriterFullText.substring(0, typewriterCharOffset));
+                CallDialogueBlipPlayer.playBlip(codePoint);
+            }
+
+            if (typewriterCharOffset >= typewriterFullText.length()) {
+                typewriterActive = false;
+                MAIN_HANDLER.removeCallbacks(this);
+                CallDialogueBlipPlayer.scheduleIdleRelease();
+            } else {
+                MAIN_HANDLER.postDelayed(this, TYPEWRITER_INTERVAL_MS);
+            }
+        }
+    };
 
     private static final Runnable TIMER_TICK_RUNNABLE = new Runnable() {
         @Override
@@ -325,6 +368,7 @@ public final class StayFocusedOverlayManager {
             wm.addView(root, params);
             root.requestFocus();
         } catch (Throwable ignored) {
+            stopTypewriterAnimation(true);
             resetOverlayRefs();
             stopTimerTicker();
         }
@@ -332,6 +376,10 @@ public final class StayFocusedOverlayManager {
 
     private static void hideOverlayOnMainThread(Context appContext) {
         stopTimerTicker();
+        stopTypewriterAnimation(true);
+        if (!CallGuardState.isCallLocked) {
+            resetTypewriterMemory();
+        }
         View view = overlayView;
         resetOverlayRefs();
         if (view == null) return;
@@ -351,10 +399,25 @@ public final class StayFocusedOverlayManager {
     private static void resetOverlayRefs() {
         overlayView = null;
         cardContainer = null;
+        stepInstructionTextView = null;
         timerClockTextView = null;
         timerProgressFillView = null;
         timerProgressTrackView = null;
         lastRenderedSnapshotKey = "";
+    }
+
+    private static void stopTypewriterAnimation(boolean releaseAudio) {
+        typewriterActive = false;
+        MAIN_HANDLER.removeCallbacks(TYPEWRITER_RUNNABLE);
+        if (releaseAudio) {
+            CallDialogueBlipPlayer.stopAndRelease();
+        }
+    }
+
+    private static void resetTypewriterMemory() {
+        lastAnimatedStepKey = "";
+        typewriterFullText = "";
+        typewriterCharOffset = 0;
     }
 
     private static String buildRenderSnapshotKey() {
@@ -366,6 +429,7 @@ public final class StayFocusedOverlayManager {
             + "|" + CallGuardState.totalSteps
             + "|" + CallGuardState.stepType
             + "|" + CallGuardState.stepText
+            + "|" + CallGuardState.hasStepAudio
             + "|" + CallGuardState.allowSnooze
             + "|" + CallGuardState.snoozeMinutes
             + "|" + CallGuardState.hasNextStep
@@ -381,6 +445,7 @@ public final class StayFocusedOverlayManager {
 
         lastRenderedSnapshotKey = buildRenderSnapshotKey();
         stopTimerTicker();
+        stepInstructionTextView = null;
         timerClockTextView = null;
         timerProgressFillView = null;
         timerProgressTrackView = null;
@@ -491,9 +556,11 @@ public final class StayFocusedOverlayManager {
 
         // Body based on activeStepStatus
         if ("ringing".equals(status)) {
+            stopTypewriterAnimation(true);
+            resetTypewriterMemory();
             renderRingingContent(appContext, card, title, totalSteps);
         } else {
-            renderStepInstructionBox(appContext, card);
+            renderStepInstructionBox(appContext, card, status);
             if ("timer_running".equals(status)) {
                 renderTimerRunningContent(appContext, card);
             } else if ("timer_finished".equals(status)) {
@@ -608,7 +675,7 @@ public final class StayFocusedOverlayManager {
         }
     }
 
-    private static void renderStepInstructionBox(Context appContext, LinearLayout card) {
+    private static void renderStepInstructionBox(Context appContext, LinearLayout card, String status) {
         LinearLayout box = new LinearLayout(appContext);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -635,10 +702,11 @@ public final class StayFocusedOverlayManager {
         BoundedScrollView scroll = new BoundedScrollView(appContext, dp(appContext, 190));
         scroll.setVerticalScrollBarEnabled(true);
         TextView text = new TextView(appContext);
-        String content = CallGuardState.stepText != null && !CallGuardState.stepText.trim().isEmpty()
+        String rawContent = CallGuardState.stepText != null && !CallGuardState.stepText.trim().isEmpty()
             ? CallGuardState.stepText.trim()
             : CallGuardState.activeBody;
-        text.setText(content);
+        String content = rawContent != null ? rawContent : "";
+
         text.setTextColor(COLOR_TEXT_PRIMARY);
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         text.setTypeface(Typeface.DEFAULT_BOLD);
@@ -651,6 +719,33 @@ public final class StayFocusedOverlayManager {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ));
+
+        String callId = CallGuardState.activeCallId != null ? CallGuardState.activeCallId : "";
+        String stepKey = callId + ":" + CallGuardState.currentStepIndex;
+        boolean shouldTypewrite = "active_step".equals(status)
+            && !CallGuardState.hasStepAudio
+            && !content.isEmpty();
+
+        stepInstructionTextView = text;
+
+        if (!shouldTypewrite) {
+            stopTypewriterAnimation(true);
+            text.setText(content);
+        } else if (!stepKey.equals(lastAnimatedStepKey)) {
+            stopTypewriterAnimation(true);
+            lastAnimatedStepKey = stepKey;
+            typewriterFullText = content;
+            typewriterCharOffset = 0;
+            typewriterActive = true;
+            text.setText("\u200c");
+            MAIN_HANDLER.postDelayed(TYPEWRITER_RUNNABLE, TYPEWRITER_INTERVAL_MS);
+        } else if (typewriterActive && content.equals(typewriterFullText)) {
+            int safeOffset = Math.min(typewriterCharOffset, content.length());
+            text.setText(safeOffset > 0 ? content.substring(0, safeOffset) : "\u200c");
+        } else {
+            stopTypewriterAnimation(false);
+            text.setText(content);
+        }
 
         LinearLayout.LayoutParams boxP = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -938,8 +1033,9 @@ public final class StayFocusedOverlayManager {
         } catch (Throwable ignored) {}
 
         CallAlarmScheduler.scheduleNativeSnoozeAlarm(appContext, snoozedUntil);
-        hideOverlayOnMainThread(appContext);
         CallGuardState.clearLock(appContext);
+        resetTypewriterMemory();
+        hideOverlayOnMainThread(appContext);
         MainActivity.syncWindowFlagsForActiveActivity();
         stopCallServiceCleanly(appContext);
     }
@@ -1007,8 +1103,9 @@ public final class StayFocusedOverlayManager {
         } catch (Throwable ignored) {}
 
         if (!hadNext) {
-            hideOverlayOnMainThread(appContext);
             CallGuardState.clearLock(appContext);
+            resetTypewriterMemory();
+            hideOverlayOnMainThread(appContext);
             MainActivity.syncWindowFlagsForActiveActivity();
             stopCallServiceCleanly(appContext);
             return;

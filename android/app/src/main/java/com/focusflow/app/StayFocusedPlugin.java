@@ -375,6 +375,7 @@ public class StayFocusedPlugin extends Plugin {
         String dateStr = call.getString("dateStr", CallGuardState.dateStr);
         Boolean isPreview = call.getBoolean("isPreview", false);
         String stepsJson = call.getString("stepsJson", CallGuardState.stepsJson);
+        Boolean hasStepAudio = call.getBoolean("hasStepAudio", false);
         String ringtoneMode = call.getString("ringtoneMode", CallGuardState.ringtoneMode);
         String ringtoneLocalPath = call.getString("ringtoneLocalPath", CallGuardState.ringtoneLocalPath);
 
@@ -420,6 +421,7 @@ public class StayFocusedPlugin extends Plugin {
         CallGuardState.dateStr = dateStr != null ? dateStr : "";
         CallGuardState.isPreview = Boolean.TRUE.equals(isPreview);
         CallGuardState.stepsJson = stepsJson != null ? stepsJson : "";
+        CallGuardState.hasStepAudio = Boolean.TRUE.equals(hasStepAudio);
         CallGuardState.ringtoneMode = ringtoneMode != null && !ringtoneMode.isEmpty() ? ringtoneMode : "system";
         CallGuardState.ringtoneLocalPath = ringtoneLocalPath != null ? ringtoneLocalPath : "";
 
